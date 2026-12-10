@@ -24,7 +24,7 @@
   ;; avoiding index shifts when virtual devices like BlackHole 2ch are present.
   (setq whisper--ffmpeg-input-device ":default")
 
-  (add-hook 'whisper-before-transcription-hook #'my-whisper-check-server)
+  (add-hook 'whisper-before-transcription-hook #'my-whisper-check-server t)
 
   ;; Route dictation into ghostel terminal buffers through the subprocess
   ;; (bracketed paste) instead of `insert', which fails on the renderer-owned,
@@ -102,11 +102,20 @@ Runs in whisper's output buffer via `whisper-after-transcription-hook'."
 (defvar whisper--ffmpeg-input-device)
 
 (defun my-whisper-check-server ()
-  "Signal an error before recording if the Parakeet server isn't up.
-Kickstarts its launchd job so the next attempt can succeed."
+  "Verify the Parakeet server is up and warm it asynchronously while recording.
+Signal an error before recording if the server isn't reachable, and
+kickstart its launchd job so the next attempt can succeed."
   (condition-case nil
-      (delete-process
-       (open-network-stream "parakeet-check" nil "127.0.0.1" 8642))
+      (let ((proc (open-network-stream "parakeet-warmup" nil "127.0.0.1" 8642)))
+        (set-process-query-on-exit-flag proc nil)
+        (set-process-filter proc #'ignore)
+        (set-process-sentinel proc #'ignore)
+        (process-send-string
+         proc
+         (concat "POST /warmup HTTP/1.1\r\n"
+                 "Host: 127.0.0.1:8642\r\n"
+                 "Content-Length: 0\r\n"
+                 "Connection: close\r\n\r\n")))
     (file-error
      (call-process "launchctl" nil 0 nil "kickstart" "-k"
                    (format "gui/%d/com.ilya.parakeet-server" (user-uid)))
