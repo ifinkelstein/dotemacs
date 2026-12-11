@@ -134,6 +134,16 @@ Works with exactly two windows in any split direction."
          (delta (- (round (* target total)) current)))
     (window-resize nil delta horiz)))
 
+(defun my-window-layout-transpose ()
+  "Run `window-layout-transpose' ignoring window parameters.
+Its pixelwise `split-window' calls break when a window has a
+`split-window' parameter (e.g. `olivetti-mode'), since that function
+only receives WINDOW, SIZE and SIDE: the pixel size is read as columns
+and the split fails after the layout has already been collapsed."
+  (interactive)
+  (let ((ignore-window-parameters t))
+    (call-interactively #'window-layout-transpose)))
+
 ;;** Split With Agent Terminal
 ;; Left: the current text buffer.  Right: a terminal session running in that
 ;; buffer's own directory.  Sessions are classified by their process command
