@@ -171,7 +171,31 @@ For virtual buffers, output is saved to ~/Downloads with date-time.docx."
 (use-package ghostel
   :commands (ghostel ghostel-project ghostel-other)
   :bind (:map ghostel-mode-map
-         ("C-g" . ghostel-send-C-c)))
+         ("C-g" . ghostel-send-C-c))
+  :config
+  ;; Click on a local file link opens it in its macOS default app;
+  ;; shift-click opens it in Emacs (ghostel's stock behavior).
+  (defun my-ghostel-link-local-file (url)
+    "Return the local file path URL points to, or nil."
+    (cond ((string-match ghostel--fileref-regex url)
+           (match-string 1 url))
+          ((string-match "\\`file://\\([^/]*\\)\\(/.*\\)" url)
+           (and (ghostel--local-host-p (downcase (match-string 1 url)))
+                (ghostel--file-uri-decode (match-string 2 url))))))
+
+  (defun my-ghostel-open-link-externally (event)
+    "Open the file link at EVENT with macOS `open'; other links as usual."
+    (interactive "e")
+    (let* ((url (ghostel--uri-at-pos (posn-point (event-start event))))
+           (file (and url (my-ghostel-link-local-file url))))
+      (if (and file (file-exists-p file))
+          (call-process "open" nil 0 nil file)
+        (ghostel--open-link url))))
+
+  (keymap-set ghostel-link-map "<mouse-1>" #'my-ghostel-open-link-externally)
+  ;; Suppress the global S-down-mouse-1 font menu over links.
+  (keymap-set ghostel-link-map "S-<down-mouse-1>" #'ignore)
+  (keymap-set ghostel-link-map "S-<mouse-1>" #'ghostel-open-link-at-click))
 
 ;;* Tramp
 ;; An easy way to manage files over ssh/scp
